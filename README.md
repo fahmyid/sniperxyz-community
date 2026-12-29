@@ -1,64 +1,96 @@
 # XYZ Sniper Community
 
-XYZ Sniper menyimpan sesi audit untuk ditelusuri di panel web dan dibaca melalui MCP. Ekstensi Chrome versi ini merekam contoh sintetis dari server lokal. Coba alurnya dengan satu sesi, lalu buka detail payload dari panel.
+Simpan satu sesi audit sintetis, periksa responsnya di Timeline, lalu baca hasil yang sama lewat Model Context Protocol (MCP). Demo lokal ini cocok untuk pengembang dan penguji yang ingin memahami alur dari ekstensi Chrome sampai data tersimpan.
 
-![Ilustrasi sesi sintetis di panel lokal XYZ Sniper](docs/sesi-contoh.png)
+[Mulai cepat](#mulai-cepat) · [Lihat hasil](#hasil-pertama) · [Hubungkan MCP](docs/mcp.md) · [Atasi kendala](#atasi-kendala)
+
+![Tangkapan layar Timeline Audit XYZ Sniper dengan satu baris GET /demo/audit.json berstatus 200](docs/timeline-demo.webp)
+
+*Timeline dari sesi sintetis menampilkan satu event `GET /demo/audit.json` dengan status `200`.*
+
+[Buka tangkapan layar ukuran penuh](docs/timeline-demo.webp)
+
+## Cara kerja
+
+![Ekstensi Chrome memicu demo, server PHP menyimpan sesi ke MariaDB, lalu panel dan MCP membacanya](docs/alur-demo.webp)
+
+Ekstensi memicu demo di `127.0.0.1`. Server PHP membaca fixture bawaan dan menyimpan satu sesi ke MariaDB. Panel dan MCP membaca sesi yang sama.
+
+| Bagian | Yang bisa dicoba |
+| --- | --- |
+| Ekstensi Chrome | Hubungkan perangkat dengan kode pairing, lalu jalankan satu capture sintetis. |
+| Panel web | Buka Timeline, periksa isi respons, dan ekspor sesi sebagai JSON. |
+| MCP | Baca sesi, event, dan isi respons lewat HTTP atau adapter stdio. |
 
 ## Prasyarat
 
-- PHP 8.1 atau lebih baru dengan `pdo_mysql`, `mbstring`, dan `curl`. `gd` dibutuhkan bila fitur gambar akun dipakai.
-- MariaDB, CLI `mysql` atau `mariadb`, dan database kosong khusus percobaan.
-- Node.js 18 atau lebih baru dan `zip` untuk membuat paket. Chrome 125 atau lebih baru untuk memuat ekstensi.
+- **Server** · PHP 8.1+ dengan `pdo_mysql`, `mbstring`, dan `curl`. Siapkan MariaDB lokal, CLI `mariadb` atau `mysql`, serta database kosong khusus demo.
+- **Ekstensi** · Chrome 125+ untuk **Load unpacked**. Node.js 18+ dan `zip` diperlukan untuk membuat ZIP dari sumber.
+- Jalankan perintah dari folder repo dengan Bash. [Periksa modul PHP](docs/setup-lokal.md#cek-php) sebelum impor database.
 
-Periksa prasyarat sebelum setup.
+## Mulai cepat
 
-```sh
-php -r '$ok = PHP_VERSION_ID >= 80100; if (!$ok) fwrite(STDERR, "Butuh PHP 8.1 atau lebih baru\n"); foreach (["pdo_mysql", "mbstring", "curl"] as $modul) { if (!extension_loaded($modul)) { fwrite(STDERR, "Modul PHP belum aktif: $modul\n"); $ok = false; } } foreach (["mb_substr", "mb_scrub", "mb_strcut"] as $fungsi) { if (!function_exists($fungsi)) { fwrite(STDERR, "Fungsi PHP tidak tersedia: $fungsi\n"); $ok = false; } } exit($ok ? 0 : 1);'
-node --version
-command -v zip
-command -v mariadb || command -v mysql
-```
-
-Cek versi Chrome lewat `chrome://settings/help`. Bila pemeriksaan PHP menampilkan modul yang belum aktif, aktifkan modul itu untuk PHP CLI sebelum melanjutkan.
-
-## Siapkan server lokal
-
-1. Buat database kosong `sniper_demo` beserta pengguna database yang berizin pada database itu. Impor skema dengan akun database yang berizin membuat tabel.
+1. **Ambil sumber.** Unduh ZIP sumber dari menu **Code → Download ZIP**, lalu ekstrak dan buka foldernya di terminal. Jika memakai Git, jalankan perintah berikut.
 
    ```sh
-   mysql -u admin_db -p sniper_demo < xyzsniper/database/schema.sql
-   cp xyzsniper/config/.env.example xyzsniper/config/.env
+   git clone https://github.com/fahmyid/sniperxyz-community.git
+   cd sniperxyz-community
    ```
 
-2. Buka `xyzsniper/config/.env`. Isi `DB_HOST_LOCAL`, `DB_PORT_LOCAL`, `DB_NAME_LOCAL`, `DB_USER_LOCAL`, dan `DB_PASS_LOCAL` sesuai database percobaan. Cocokkan `APP_URL_LOCAL` dengan alamat server yang akan dijalankan. Untuk demo, gunakan `APP_MODE=local` dan biarkan kedua parameter Google OAuth kosong.
-3. Buat akun dan proyek contoh. Perintah berikut memakai Bash dan meminta kata sandi percobaan tanpa menampilkannya di terminal.
+2. **Siapkan database lokal.** Buat database kosong `sniper_demo` dan pengguna MariaDB yang berizin pada database itu. Ganti `admin_db` dengan nama pengguna yang berizin mengimpor skema. Gunakan `mysql` bila nama CLI Anda demikian. Jika MariaDB memakai port lain, ganti `3306` setelah `-P` dengan port tersebut dan isi angka yang sama pada `DB_PORT_LOCAL` di langkah berikutnya.
+
+   ```sh
+   mariadb -h 127.0.0.1 -P 3306 -u admin_db -p sniper_demo \
+     < xyzsniper/database/schema.sql
+   ```
+
+   Setelah impor berhasil, salin template konfigurasi.
+
+   ```sh
+   cp xyzsniper/config/.env.example \
+     xyzsniper/config/.env
+   ```
+
+   Isi pengaturan database lokal di `xyzsniper/config/.env` sesuai [tabel konfigurasi](docs/setup-lokal.md#konfigurasi). Pertahankan `APP_MODE=local` dan alamat web demo `http://127.0.0.1:8000`.
+
+3. **Buat akun demo dan jalankan web.** Saat diminta, pilih kata sandi lokal 12–72 byte.
 
    ```bash
-   read -r -s -p 'Kata sandi akun demo (12–72 byte): ' SNIPER_SETUP_PASSWORD
+   read -r -s -p 'Kata sandi demo: ' kata_sandi_demo
    printf '\n'
-   SNIPER_SETUP_PASSWORD="$SNIPER_SETUP_PASSWORD" php xyzsniper/bin/setup-local.php
-   unset SNIPER_SETUP_PASSWORD
-   php -S 127.0.0.1:8000 -t xyzsniper/public xyzsniper/router.php
+   SNIPER_SETUP_PASSWORD="$kata_sandi_demo" php xyzsniper/bin/setup-local.php
+   unset kata_sandi_demo
    ```
 
-   Masuk lewat `http://127.0.0.1:8000/auth` dengan `demo@example.invalid` dan kata sandi yang baru dipilih. `SNIPER_SETUP_EMAIL` dapat diisi saat setup bila ingin memakai alamat contoh lain. Setup ini hanya untuk database kosong. Pakai host dan port yang sama pada alamat server, domain proyek, dan ekstensi.
+   Setelah setup menyatakan akun dan proyek demo tersimpan, jalankan server.
 
-## Buat paket dan coba satu sesi
+   ```sh
+   php -S 127.0.0.1:8000 \
+     -t xyzsniper/public xyzsniper/router.php
+   ```
 
-```sh
-npm test
-npm run build:extension
-```
+   Buka [halaman masuk lokal](http://127.0.0.1:8000/auth). Masuk dengan `demo@example.invalid` dan kata sandi yang baru dipilih.
 
-- Untuk pengembangan, buka `chrome://extensions`, aktifkan Mode developer, pilih **Load unpacked**, lalu pilih folder `xyzsniper_extention`. Untuk paket lokal, ekstrak `dist/xyz-sniper-community.zip` dan pilih folder hasil ekstraksi.
-- Buka **Pengaturan Akun** di panel web dan buat kode pairing. Di popup ekstensi, masukkan URL server dan kode tersebut.
-- Pilih **Rekam contoh lokal**. Server membaca fixture bundel `/demo/audit.json`, menyimpannya sebagai satu sesi, lalu ekstensi mengakhiri sesi. Pilih **Buka sesi**, lalu ketuk judul **Sesi contoh lokal** di kolom pertama untuk membuka Timeline. Ilustrasi beranda memperagakan perbandingan dua waktu. Langkah ini membuat satu event contoh.
-- Jika mencoba MCP, gunakan endpoint `http://127.0.0.1:8000/mcp` dan `Authorization: Bearer` berisi token perangkat milik Anda. Untuk menyediakan token ke klien MCP, buat kode pairing baru dari panel, lalu kirim POST JSON ke `/api/auth` dengan field `passcode`. Gunakan `data.token` dari respons sebagai kredensial lokal. Alternatif stdio tersedia di `xyzsniper/bin/mcp-stdio.php`. Masukkan token lewat variabel `SNIPER_MCP_TOKEN` atau file dengan `SNIPER_MCP_TOKEN_FILE` di luar repo. `SNIPER_MCP_URL` mengatur endpoint bila port lokal berbeda. Pakai URL server milik Anda karena adapter menyertakan token perangkat pada setiap permintaan.
+4. **Pasang ekstensi.** Di `chrome://extensions`, aktifkan **Mode developer → Load unpacked** dan pilih folder `xyzsniper_extention`. Jika ingin membuat paket ZIP dari sumber, jalankan perintah ini di terminal lain, lalu ekstrak ZIP sebelum memakai **Load unpacked**.
 
-## Batas dan pemulihan
+   ```sh
+   npm run build:extension
+   ```
 
-Server Community menerima capture dari URL HTTP loopback yang terkonfigurasi. `POST /api/capture` menerima bearer perangkat dan penanda `{"fixture":"sniper-community-demo"}`. Server membentuk isi event dan ID dari fixture bundel. Paket Community menyediakan satu event fetch per sesi demo. Endpoint capture Community hanya menyediakan fixture bawaan. Token perangkat berlaku untuk capture contoh dan pembacaan MCP yang dibatasi ke akun yang sama. Token pairing baru berlaku sampai dicabut. Izin `storage` menyimpan pairing selama sesi browser. Kode pairing hanya bisa dipakai sekali. Tombol **Putuskan** menghapus pairing dari popup. Cabut perangkat dari **Pengaturan Akun** bila perlu membatalkan akses di server. Mekanisme login Google bersifat opsional dan membutuhkan OAuth client milik pengelola.
+   Hasilnya ada di `dist/xyz-sniper-community.zip`.
 
-Hentikan server PHP dengan Ctrl+C. Untuk mengulang demo dari awal, arahkan `.env` ke database kosong baru, impor skema, dan jalankan setup lokal lagi. Simpan `.env` serta data instalasi Anda di jalur privat. ZIP dapat dibuat ulang dengan menjalankan build lagi.
+5. **Hubungkan dan rekam.** Pilih **Pengaturan** di sidebar panel, lalu pilih **Buat Kode**. Di popup ekstensi, masukkan `http://127.0.0.1:8000` dan kode sekali pakai, lalu pilih **Hubungkan → Rekam contoh lokal → Buka sesi**.
 
-Atribusi komponen yang disertakan tersedia di [third_party/README.md](third_party/README.md).
+## Hasil pertama
+
+Pilih judul **Sesi contoh lokal** di kolom pertama. Di Timeline, buka `/demo/audit.json` lalu bagian **Isi response / snapshot**. Fixture bawaan berisi **Contoh A = 3** dan **Contoh B = 8**. Pilih **Export JSON** di Timeline untuk menyimpan salinan sesi.
+
+Untuk membaca hasil dari klien AI, ikuti [panduan MCP HTTP dan stdio](docs/mcp.md). Alur baca MCP memakai `get_sessions`, `get_session_events`, lalu `read_body`.
+
+## Atasi kendala
+
+- **Setup gagal** · Cek nama database, hak pengguna dan port MariaDB. Installer mengharapkan database baru tanpa akun Sniper.
+- **Pairing gagal atau HTTP 503** · Jalankan [cek PHP](docs/setup-lokal.md#cek-php), aktifkan `mbstring` untuk PHP CLI dan mulai ulang server. Buat kode baru jika kode sudah dipakai atau kedaluwarsa.
+- **Capture gagal** · Pastikan URL di ekstensi sama dengan `APP_URL_LOCAL` dan host serta port proyek demo. Buka [panduan pemulihan](docs/setup-lokal.md#pemulihan) bila ingin mulai dari database kosong lagi.
+
+Community memakai HTTP loopback dan fixture bundel. Pemeriksaan rilis mencakup setup, pairing, Timeline, ekspor dan MCP dengan data sintetis. Pengujian produksi, OAuth aktif dan perangkat HP fisik belum tercakup. [Atribusi komponen](third_party/README.md).
