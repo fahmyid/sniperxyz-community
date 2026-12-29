@@ -1,0 +1,93 @@
+.capture-flow {
+  --flow-rule: var(--rule, var(--auth-rule));
+  --flow-accent: var(--red, var(--auth-accent));
+  --flow-card: var(--panel, var(--auth-surface));
+  --flow-muted: var(--soft, var(--auth-muted));
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--flow-rule);
+  border-top: 3px solid var(--flow-accent);
+  background: var(--flow-card);
+}
+
+.capture-flow figcaption {
+  padding: .8rem 1rem;
+  border-bottom: 1px solid var(--flow-rule);
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.capture-flow ol {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 1rem;
+  list-style: none;
+}
+
+.capture-flow li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  gap: .75rem;
+  align-items: start;
+}
+
+.capture-flow li:not(:last-child)::after {
+  position: absolute;
+  inset: .9rem auto -1.25rem calc(.5rem - 1px);
+  width: 2px;
+  background: var(--flow-rule);
+  content: "";
+}
+
+.capture-flow-dot {
+  z-index: 1;
+  width: .75rem;
+  height: .75rem;
+  margin: .32rem auto 0;
+  border: 2px solid var(--flow-accent);
+  background: var(--flow-card);
+}
+
+.capture-flow strong {
+  display: block;
+  font-size: .875rem;
+}
+
+.capture-flow p {
+  margin: .25rem 0 0;
+  color: var(--flow-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.capture-flow code { font: inherit; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .capture-flow-dot {
+    animation: flow-step 1s ease-out var(--flow-delay, .2s) both;
+  }
+
+  .capture-flow li:not(:last-child)::after {
+    background: linear-gradient(var(--flow-accent), var(--flow-accent)) top / 100% 0 no-repeat, var(--flow-rule);
+    animation: flow-connector .65s ease-in-out calc(var(--flow-delay, .2s) + .4s) both;
+  }
+
+  .capture-flow li:nth-child(2) { --flow-delay: 1.2s; }
+  .capture-flow li:nth-child(3) { --flow-delay: 2.2s; }
+
+  @keyframes flow-connector {
+    to { background-size: 100% 100%; }
+  }
+
+  @keyframes flow-step {
+    0% { background: var(--flow-card); transform: scale(1); }
+    36% { background: var(--flow-accent); transform: scale(1.22); }
+    100% { background: var(--flow-accent); transform: scale(1); }
+  }
+}

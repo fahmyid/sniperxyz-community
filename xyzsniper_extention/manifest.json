@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "XYZ Sniper",
+  "version": "2.1.4",
+  "version_name": "2.1.4 Community",
+  "minimum_chrome_version": "125",
+  "description": "Simpan sesi audit dari contoh lokal XYZ Sniper.",
+  "action": {
+    "default_popup": "index.html",
+    "default_icon": "assets/images/icon.png"
+  },
+  "icons": {"128": "assets/images/icon.png"},
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"]
+}

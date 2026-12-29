@@ -1,0 +1,5 @@
+/dist/
+/xyzsniper/config/.env
+/xyzsniper/public/assets/images/avatars/
+node_modules/
+.DS_Store
